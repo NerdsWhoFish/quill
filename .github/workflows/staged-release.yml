@@ -187,7 +187,7 @@ on:
         description: Whether a tag was actually cut.
         value: ${{ jobs.release.outputs.released }}
       publish-order:
-        description: Publishers that ran, in their real order.
+        description: Publishers selected by the plan, in planned execution order.
         value: ${{ jobs.release.outputs.publish-order }}
       image-tags:
         description: Image tags Quill pushed.
