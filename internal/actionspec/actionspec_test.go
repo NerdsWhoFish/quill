@@ -148,6 +148,37 @@ func TestOnlyFailuresBeforePublicationRemoveTheTag(t *testing.T) {
 	}
 }
 
+func TestStagedReleaseChecksTheRequestedSource(t *testing.T) {
+	yaml := stagedWorkflow(t)
+	_, checkout, found := strings.Cut(yaml, "\n      - uses: actions/checkout@")
+	if !found {
+		t.Fatal("missing staged source checkout")
+	}
+	checkout, _, _ = strings.Cut(checkout, "\n      - ")
+	if !strings.Contains(checkout, "\n          ref: ${{ inputs.source-sha || github.sha }}\n") {
+		t.Error("staged checkout does not prefer the requested source SHA")
+	}
+
+	_, publisher, found := strings.Cut(yaml, "      - id: quill\n")
+	if !found {
+		t.Fatal("missing staged Quill action")
+	}
+	publisher, _, _ = strings.Cut(publisher, "\n      - ")
+	if !strings.Contains(publisher, "\n          source-sha: ${{ inputs.source-sha }}\n") {
+		t.Error("staged release does not forward the source SHA to Quill")
+	}
+
+	_, planner, found := strings.Cut(action(t), "    - id: plan\n")
+	if !found {
+		t.Fatal("missing Quill plan step")
+	}
+	planner, _, _ = strings.Cut(planner, "\n    - ")
+	if !strings.Contains(planner, "\n        SOURCE_SHA: ${{ inputs.source-sha }}\n") ||
+		!strings.Contains(planner, `-source-sha "$SOURCE_SHA"`) {
+		t.Error("Quill plan does not verify the requested source SHA")
+	}
+}
+
 func TestStagedWorkflowRegistryAuthenticationFallbacks(t *testing.T) {
 	yaml := stagedWorkflow(t)
 
