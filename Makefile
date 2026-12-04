@@ -54,6 +54,10 @@ dist:
 # The gate that stops a committed binary drifting from the source beside it.
 .PHONY: verify-dist
 verify-dist: dist
+	@$(MAKE) --no-print-directory check-dist
+
+.PHONY: check-dist
+check-dist:
 	@git diff --exit-code -- dist/ apple-signing/dist/ || { \
 		echo "::error::dist/ is stale. Run 'make dist' and commit the result."; \
 		exit 1; \
