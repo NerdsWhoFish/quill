@@ -39,6 +39,89 @@ func TestPlanPinsCheckoutBeforePublishing(t *testing.T) {
 	}
 }
 
+func TestNextPlanAfterReleaseFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		published bool
+		want      string
+	}{
+		{name: "before publication", want: "v0.0.1"},
+		{name: "publisher wrote an artifact before failing", published: true, want: "v0.0.2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			remote := filepath.Join(root, "remote.git")
+			checkout := filepath.Join(root, "release")
+			nextCheckout := filepath.Join(root, "next")
+			output := filepath.Join(root, "outputs")
+			t.Setenv("GITHUB_OUTPUT", output)
+			t.Setenv("GITHUB_STEP_SUMMARY", filepath.Join(root, "summary"))
+
+			git := func(args ...string) {
+				t.Helper()
+				out, err := exec.Command("git", args...).CombinedOutput()
+				if err != nil {
+					t.Fatalf("git %v: %v: %s", args, err, out)
+				}
+			}
+			commit := func(dir, message string) {
+				t.Helper()
+				git("-C", dir, "-c", "user.name=Test", "-c", "user.email=test@example.com",
+					"commit", "--allow-empty", "-m", message)
+			}
+			nextVersion := func(dir string) string {
+				t.Helper()
+				if err := os.WriteFile(output, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if err := runPlan([]string{"-dir", dir}); err != nil {
+					t.Fatal(err)
+				}
+				data, err := os.ReadFile(output)
+				if err != nil {
+					t.Fatal(err)
+				}
+				lines := strings.Split(string(data), "\n")
+				for i, line := range lines[:len(lines)-1] {
+					if strings.HasPrefix(line, "next<<") {
+						return lines[i+1]
+					}
+				}
+				t.Fatalf("plan did not output a next version: %s", data)
+				return ""
+			}
+
+			git("init", "--bare", "--initial-branch=main", remote)
+			git("clone", remote, checkout)
+			commit(checkout, "release source")
+			git("-C", checkout, "push", "origin", "HEAD:refs/heads/main")
+			version := nextVersion(checkout)
+			if version != "v0.0.1" {
+				t.Fatalf("first plan = %s, want v0.0.1", version)
+			}
+			args := []string{"-dir", checkout, "-version", version}
+			if err := runTag(args); err != nil {
+				t.Fatal(err)
+			}
+
+			if tc.published {
+				artifact := filepath.Join(root, version+".artifact")
+				if err := os.WriteFile(artifact, []byte("published before failure"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := runUntag(args); err != nil {
+				t.Fatal(err)
+			}
+
+			git("clone", remote, nextCheckout)
+			commit(nextCheckout, "next release source")
+			if got := nextVersion(nextCheckout); got != tc.want {
+				t.Errorf("next plan = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestParseScope(t *testing.T) {
 	candidates := []string{"Release Candidate", "release candidate", "rc", "CANDIDATE"}
 	for _, in := range candidates {

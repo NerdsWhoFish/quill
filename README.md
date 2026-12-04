@@ -404,7 +404,7 @@ Drop `fledge-token` entirely and add `id-token: write` to the job to authenticat
 
 One thing worth knowing: quill checks the archive exists **before** it cuts a tag, but only when you pass `fledge-ipa`.
 When the path comes from `fledge.yaml`, quill never sees it, and a missing archive fails after the tag is cut instead of before.
-Pass `fledge-ipa` as well if you want that guard, or let the untag-on-failure step clean up.
+Pass `fledge-ipa` as well if you want that guard to run before Quill reserves a version.
 
 ## How the version is worked out
 
@@ -457,8 +457,17 @@ Set `major-alias: "false"` if you would rather it did not.
 | Publish an archive that does not exist, or two that match | A publisher would fail after the tag was cut, or pick one at random |
 | An unknown `bump`, `scope` or `publish` value | A typo that fell back to a default would ship the wrong version with no warning |
 
-And when a release fails after tagging, quill deletes the tag locally and remotely.
-A tag left behind burns that version number: the next attempt computes the one after it, and the failed tag stays forever as a release that never happened.
+## Recovering a failed release
+
+If the release fails after Quill pushes the version tag and before any publication step starts, Quill attempts to delete the tag locally and remotely.
+The next plan can reuse the version once cleanup succeeds.
+Check the run log and the remote tag if cleanup reports a warning.
+
+Once GoReleaser, Fledge, Docker's image push, or GitHub Release creation starts, Quill keeps the tag even if that step or a later one fails.
+The next plan uses the retained tag when calculating a new version.
+Use the run log to identify the attempted publishers and the version tag to identify the original commit.
+Check the GitHub Release and its assets, Fledge, and any registry tags and image digests that the run could have written, including moving image tags such as `latest` and `production`.
+Keep the version tag in place while you complete any missing publication from its exact commit or withdraw the partial artifacts and cut a new release.
 
 ## Inputs
 

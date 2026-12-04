@@ -247,10 +247,10 @@ jobs:
           # Quill and GoReleaser require the checkout to remain clean.
           create_credentials_file: false
 
-      # Keep the publisher implementation in the composite action. This
-      # workflow only owns the job boundary and artifact handoff.
+      # Resolve the publisher from the exact commit of this workflow so both
+      # entry points share the same release behavior.
       - id: quill
-        uses: TheOutdoorProgrammer/quill@7dad57727ccd38b93a7b88413e44db31085c06dd
+        uses: $/.
         with:
           bump: ${{ inputs.bump }}
           scope: ${{ inputs.scope }}
