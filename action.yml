@@ -475,9 +475,10 @@ runs:
         cosign sign --yes "${image%%:*}@${DIGEST}"
 
     # Skipped when GoReleaser is publishing, because it makes the release itself
-    # and the second attempt at the same tag fails. Last, so a publisher that
-    # failed leaves no release pointing at a tag that is about to be deleted.
+    # and the second attempt at the same tag fails. Run it after the other
+    # publishers so a failed publisher does not create a standalone release.
     - name: Create the GitHub release
+      id: github_release
       if: >-
         inputs.dry-run != 'true' &&
         (inputs.github-release == 'true' ||
@@ -522,11 +523,15 @@ runs:
         set -euo pipefail
         "$QUILL" alias -dir . -version "$VERSION"
 
-    # A tag left behind by a failed run burns that version number: the next
-    # attempt computes the one after it, and the failed tag stays forever as a
-    # release that never happened.
-    - name: Take the tag back
-      if: failure() && steps.tag.outcome == 'success'
+    # A publisher can write an artefact and then fail. Keep the tag once any
+    # publication step has started so the next plan reserves a new version.
+    - name: Take the tag back before publication
+      if: >-
+        failure() && steps.tag.outcome == 'success' &&
+        steps.goreleaser.outcome == 'skipped' &&
+        steps.fledge.outcome == 'skipped' &&
+        steps.docker.outcome == 'skipped' &&
+        steps.github_release.outcome == 'skipped'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:

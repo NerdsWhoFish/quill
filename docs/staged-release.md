@@ -87,3 +87,12 @@ The authentication action does not create a credentials file because GoReleaser 
 
 A dry run still crosses the runner boundary and downloads the artifact.
 Quill then performs its normal pre-tag builds and checks without cutting a tag or publishing anything.
+
+## Recovering a failed staged release
+
+The staged workflow runs the composite action at the workflow's own commit.
+A failure while building, staging, or downloading the workflow artifact occurs before Quill tags the release.
+Once the composite action runs, it applies the [same version tag and artifact recovery rules as a direct release](../README.md#recovering-a-failed-release).
+Use the publish job log to identify which destinations to inspect.
+If you complete the existing release, use the staged files from that run or reproduce them from the commit named by the retained version tag.
+To cut a new release after reconciling the partial artifacts, stage the files for the intended source commit and call the staged workflow again.

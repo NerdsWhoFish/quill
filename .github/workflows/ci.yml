@@ -180,3 +180,22 @@ jobs:
       fledge-ipa: fixture.ipa
       publish: fledge
       dry-run: true
+
+  staged-release-outputs:
+    needs: staged-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the staged release plan
+        env:
+          VERSION: ${{ needs.staged-release.outputs.version }}
+          RELEASED: ${{ needs.staged-release.outputs.released }}
+        run: |
+          set -euo pipefail
+          case "$VERSION" in
+            v*.*.*) ;;
+            *) echo "::error::expected a planned version, got '$VERSION'"; exit 1 ;;
+          esac
+          if [ "$RELEASED" != "false" ]; then
+            echo "::error::a staged dry run reported released=$RELEASED"
+            exit 1
+          fi

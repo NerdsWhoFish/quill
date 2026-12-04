@@ -125,6 +125,29 @@ func TestEveryPublisherHasInputs(t *testing.T) {
 	}
 }
 
+func TestOnlyFailuresBeforePublicationRemoveTheTag(t *testing.T) {
+	yaml := action(t)
+	_, cleanup, found := strings.Cut(yaml, "    - name: Take the tag back before publication\n")
+	if !found {
+		t.Fatal("missing pre-publication tag cleanup")
+	}
+	if !strings.Contains(cleanup, `"$QUILL" untag -dir . -version "$VERSION"`) {
+		t.Fatal("tag cleanup does not remove the version tag")
+	}
+
+	condition, _, _ := strings.Cut(cleanup, "      shell:")
+	want := []string{"if: >-", "failure()", "&&", "steps.tag.outcome", "==", "'success'"}
+	for _, id := range []string{"goreleaser", "fledge", "docker", "github_release"} {
+		if !strings.Contains(yaml, "      id: "+id+"\n") {
+			t.Fatalf("missing publication step %s", id)
+		}
+		want = append(want, "&&", "steps."+id+".outcome", "==", "'skipped'")
+	}
+	if got := strings.Join(strings.Fields(condition), " "); got != strings.Join(want, " ") {
+		t.Errorf("unexpected tag cleanup condition: %s", got)
+	}
+}
+
 func TestStagedWorkflowRegistryAuthenticationFallbacks(t *testing.T) {
 	yaml := stagedWorkflow(t)
 
