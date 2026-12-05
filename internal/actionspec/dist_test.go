@@ -6,6 +6,19 @@ import (
 	"testing"
 )
 
+func TestCICancelsSupersededPullRequestRuns(t *testing.T) {
+	raw, err := os.ReadFile("../../.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatalf("reading CI workflow: %v", err)
+	}
+	want := "\nconcurrency:\n" +
+		"  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}\n" +
+		"  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n"
+	if !strings.Contains(string(raw), want) {
+		t.Error("CI must cancel superseded runs for the same PR and give each push its own group")
+	}
+}
+
 func TestDistCIUploadsCompleteRebuildEvenOnDrift(t *testing.T) {
 	raw, err := os.ReadFile("../../.github/workflows/ci.yml")
 	if err != nil {
