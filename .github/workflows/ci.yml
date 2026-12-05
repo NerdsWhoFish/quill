@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -63,13 +67,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: true
 
+      - name: Rebuild dist
+        id: build-dist
+        run: make dist
+
       - name: dist matches the source
-        run: make verify-dist
+        run: make check-dist
+
+      # A drift failure leaves a complete rebuild. A build failure can leave
+      # partial files alongside committed binaries, which must never be uploaded.
+      - name: Archive rebuilt dist
+        id: archive-dist
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.build-dist.outcome == 'success' }}
+        run: tar -cf "$RUNNER_TEMP/quill-dist.tar" dist/ apple-signing/dist/
+
+      - name: Upload rebuilt dist
+        if: ${{ !cancelled() && steps.archive-dist.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quill-dist-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/quill-dist.tar
+          if-no-files-found: error
 
   # Exercises the wiring the Go tests cannot see: input plumbing, the binary
   # picker, and that a composite step actually finds its dist.
