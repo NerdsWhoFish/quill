@@ -261,7 +261,7 @@ There is no list of blessed pairings: `goreleaser`, `docker, fledge`, and `gorel
 Whatever you name, quill always cuts the tag, and writes a GitHub release itself unless GoReleaser is doing it.
 
 **What you cannot choose is the order.**
-They run GoReleaser, then Fledge, then Docker, and listing them differently does not change that, so the run summary reports the sequence that actually happened.
+The run summary shows the planned publisher sequence. Use the run log to see which publishers started.
 GoReleaser goes first because it produces the release the others might reference, Docker last because an image is the artefact most likely to consume one.
 [`adr/0005`](adr/0005-publishers-run-in-a-fixed-order.md) has the reasoning, including why a caller-chosen order was built and then removed.
 
@@ -518,7 +518,7 @@ Keep the version tag in place while you complete any missing publication from it
 | `range` | The commit range between the two |
 | `prerelease` | Whether this is a candidate |
 | `released` | Whether a tag was actually cut. `false` for a dry run |
-| `publish-order` | The publishers that ran, in the order they ran |
+| `publish-order` | Publishers selected by the plan, in planned execution order |
 | `image-tags` | The image tags that were pushed |
 | `image-digest` | Digest of the pushed image |
 | `page-url` | Fledge install page to open on a device |

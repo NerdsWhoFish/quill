@@ -238,7 +238,7 @@ outputs:
     description: Whether a tag was actually cut. False for a dry run.
     value: ${{ steps.tag.outcome == 'success' }}
   publish-order:
-    description: The publishers that ran, in the order they ran.
+    description: Publishers selected by the plan, in planned execution order.
     value: ${{ steps.plan.outputs.publish-order }}
   image-tags:
     description: The image tags that were pushed.
