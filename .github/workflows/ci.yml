@@ -53,9 +53,10 @@ jobs:
 
       - uses: golangci/golangci-lint-action@v9
         with:
-          # Release binaries still use Go 1.26 and reject a Go 1.27 module.
+          # Build with the module toolchain and use an export-data decoder
+          # that supports Go 1.27.4.
           install-mode: goinstall
-          version: v2.13.1
+          version: v2.14.0
 
       # These scripts handle committed binaries and signing credentials, so a
       # shell bug is a supply chain problem rather than an inconvenience.
