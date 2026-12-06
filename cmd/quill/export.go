@@ -58,7 +58,7 @@ func parseExport(raw string) ([][2]string, error) {
 
 		key = strings.TrimSpace(key)
 		if !envKey.MatchString(key) {
-			return nil, fmt.Errorf("env line %d has an unusable name %q", i+1, key)
+			return nil, fmt.Errorf("env line %d has an unusable name", i+1)
 		}
 		pairs = append(pairs, [2]string{key, value})
 	}
