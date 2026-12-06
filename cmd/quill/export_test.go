@@ -1,6 +1,78 @@
 package main
 
-import "testing"
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/TheOutdoorProgrammer/quill/internal/actions"
+)
+
+func TestRunExportRequiresRunnerFileForCredentials(t *testing.T) {
+	const secret = "dummy-publisher-secret"
+	var output bytes.Buffer
+	originalOut := actions.Out
+	actions.Out = &output
+	t.Cleanup(func() { actions.Out = originalOut })
+
+	t.Setenv("GITHUB_ENV", "")
+	if err := os.Unsetenv("GITHUB_ENV"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(exportVar, "PUBLISHER_TOKEN="+secret)
+	checkFailure := func() {
+		t.Helper()
+		err := runExport(nil)
+		if err == nil || !strings.Contains(err.Error(), "GITHUB_ENV") {
+			t.Fatal("export should report the unavailable runner file")
+		}
+		if strings.Contains(err.Error(), secret) || strings.Contains(output.String(), secret) {
+			t.Fatal("export exposed the credential")
+		}
+	}
+	checkFailure()
+
+	path := filepath.Join(t.TempDir(), secret)
+	t.Setenv("GITHUB_ENV", path)
+	checkFailure()
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("export should require an existing runner file")
+	}
+
+	path = filepath.Join(t.TempDir(), "env")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GITHUB_ENV", path)
+	if err := runExport(nil); err != nil {
+		t.Fatal(err)
+	}
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(contents, []byte("\n"+secret+"\n")) ||
+		strings.Contains(output.String(), secret) {
+		t.Fatal("export should write the credential only to the runner file")
+	}
+
+	t.Setenv(exportVar, "")
+	t.Setenv("GITHUB_ENV", "")
+	if err := runExport(nil); err != nil {
+		t.Fatal("export without credentials should succeed")
+	}
+}
+
+func TestRunExportOmitsMalformedCredentialFromError(t *testing.T) {
+	const secret = "dummy-publisher-secret"
+	t.Setenv(exportVar, secret+"=mistyped")
+	err := runExport(nil)
+	if err == nil || strings.Contains(err.Error(), secret) {
+		t.Fatal("export should reject malformed input without repeating it")
+	}
+}
 
 func TestParseExport(t *testing.T) {
 	raw := `

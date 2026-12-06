@@ -1,13 +1,14 @@
 // Package actions is the thin layer between quill and the runner: workflow
 // commands, step outputs, exported environment, and the run summary.
 //
-// Every writer falls back to stdout when its file variable is unset, so the
-// whole tool runs and can be inspected outside a workflow.
+// Step outputs and summaries can be inspected outside a workflow.
+// Publisher environment values require the runner file.
 package actions
 
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -52,15 +53,29 @@ func Mask(value string) {
 // Output publishes a step output. Values are written with a random delimiter
 // rather than key=value, because a value containing a newline would otherwise
 // let a caller inject arbitrary further outputs.
-func Output(key, value string) error { return writeKeyValue("GITHUB_OUTPUT", key, value) }
+func Output(key, value string) error {
+	return writeKeyValue("GITHUB_OUTPUT", key, value, true)
+}
 
 // Export sets an environment variable for every later step, in this action and
 // in the job that called it. This is how a publisher's credentials arrive.
-func Export(key, value string) error { return writeKeyValue("GITHUB_ENV", key, value) }
+func Export(key, value string) error {
+	if err := writeKeyValue("GITHUB_ENV", key, value, false); err != nil {
+		return errors.New("cannot write publisher credentials to GITHUB_ENV")
+	}
+	return nil
+}
 
-func writeKeyValue(envVar, key, value string) error {
+func writeKeyValue(envVar, key, value string, allowFallback bool) error {
 	path := os.Getenv(envVar)
+	flags := os.O_APPEND | os.O_WRONLY
+	if allowFallback {
+		flags |= os.O_CREATE
+	}
 	if path == "" {
+		if !allowFallback {
+			return errors.New("runner file is not configured")
+		}
 		emit("%s: %s=%s\n", envVar, key, value)
 		return nil
 	}
@@ -76,7 +91,7 @@ func writeKeyValue(envVar, key, value string) error {
 	}
 
 	block := fmt.Sprintf("%s<<%s\n%s\n%s\n", key, delimiter, value, delimiter)
-	return appendTo(path, envVar, block)
+	return appendTo(path, envVar, block, flags)
 }
 
 func randomDelimiter() (string, error) {
@@ -95,11 +110,11 @@ func Summary(markdown string) error {
 		emit("%s\n", markdown)
 		return nil
 	}
-	return appendTo(path, "GITHUB_STEP_SUMMARY", markdown+"\n")
+	return appendTo(path, "GITHUB_STEP_SUMMARY", markdown+"\n", os.O_APPEND|os.O_WRONLY|os.O_CREATE)
 }
 
-func appendTo(path, name, content string) error {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+func appendTo(path, name, content string, flags int) error {
+	f, err := os.OpenFile(path, flags, 0o644)
 	if err != nil {
 		return fmt.Errorf("opening %s: %w", name, err)
 	}
