@@ -1,0 +1,16 @@
+name: Hold human PRs
+
+"on":
+  pull_request_target:
+    types:
+      - opened
+      - reopened
+      - ready_for_review
+      - labeled
+
+jobs:
+  hold-or-release:
+    permissions:
+      pull-requests: write
+      issues: write
+    uses: NerdsWhoFish/.github/.github/workflows/reusable-hold-human-prs.yml@main
