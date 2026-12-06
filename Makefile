@@ -6,7 +6,7 @@ APPLE_SIGNING_PLATFORMS := darwin/amd64 darwin/arm64
 # The toolchain is pinned exactly, not as a minimum, so that a dist built on a
 # laptop is byte for byte what CI rebuilds. Without this, `make verify-dist`
 # fails whenever the two machines are on different patch releases of Go.
-export GOTOOLCHAIN := go1.27.0
+export GOTOOLCHAIN := go1.27.4
 
 # -buildvcs=false keeps the commit out of the binary. With it on, dist would
 # change on every commit and stop being a function of the source alone.
