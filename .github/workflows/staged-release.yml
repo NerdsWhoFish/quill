@@ -1,8 +1,13 @@
+---
 name: Staged Quill release
 
-on:
+'on':
   workflow_call:
     inputs:
+      runner:
+        description: Runner label for the release publishers.
+        type: string
+        default: ubuntu-latest
       artifact-name:
         description: Artifact uploaded by TheOutdoorProgrammer/quill/stage.
         type: string
@@ -32,7 +37,7 @@ on:
         type: string
         default: refs/heads/main
       source-sha:
-        description: Exact source checkout commit, independently of the workflow event ref.
+        description: Exact commit to release, independent of the event ref.
         type: string
         default: ""
       major-alias:
@@ -68,11 +73,12 @@ on:
         type: boolean
         default: true
       docker-username:
-        description: Registry username. Empty uses the GCP OAuth username or github.actor.
+        description: >-
+          Registry username. Empty uses the GCP OAuth username or github.actor.
         type: string
         default: ""
       gcp-workload-identity-provider:
-        description: GCP Workload Identity Provider used to mint a registry access token.
+        description: GCP Workload Identity Provider for registry access.
         type: string
         default: ""
       gcp-service-account:
@@ -187,7 +193,7 @@ on:
         description: Whether a tag was actually cut.
         value: ${{ jobs.release.outputs.released }}
       publish-order:
-        description: Publishers selected by the plan, in planned execution order.
+        description: Selected publishers in planned execution order.
         value: ${{ jobs.release.outputs.publish-order }}
       image-tags:
         description: Image tags Quill pushed.
@@ -206,7 +212,7 @@ jobs:
   release:
     # The point of this workflow is to leave platform-specific compilation on
     # its own runner and put Docker back on a runner where it is supported.
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     outputs:
       version: ${{ steps.quill.outputs.version }}
       previous: ${{ steps.quill.outputs.previous }}
@@ -232,16 +238,24 @@ jobs:
           path: ${{ runner.temp }}/quill-staged
 
       - name: Validate GCP workload identity inputs
-        if: ${{ (inputs.gcp-workload-identity-provider == '' && inputs.gcp-service-account != '') || (inputs.gcp-workload-identity-provider != '' && inputs.gcp-service-account == '') }}
+        if: >-
+          ${{ (inputs.gcp-workload-identity-provider == '' &&
+               inputs.gcp-service-account != '') ||
+              (inputs.gcp-workload-identity-provider != '' &&
+               inputs.gcp-service-account == '') }}
         run: |
-          echo "::error::gcp-workload-identity-provider and gcp-service-account must be set together"
+          echo "::error::gcp-workload-identity-provider and" \
+            "gcp-service-account must be set together"
           exit 1
 
       - id: gcp-auth
-        if: ${{ inputs.gcp-workload-identity-provider != '' && inputs.gcp-service-account != '' }}
+        if: >-
+          ${{ inputs.gcp-workload-identity-provider != '' &&
+              inputs.gcp-service-account != '' }}
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ inputs.gcp-workload-identity-provider }}
+          workload_identity_provider: >-
+            ${{ inputs.gcp-workload-identity-provider }}
           service_account: ${{ inputs.gcp-service-account }}
           token_format: access_token
           # Quill and GoReleaser require the checkout to remain clean.
@@ -268,8 +282,14 @@ jobs:
           docker-images: ${{ inputs.docker-images }}
           docker-registry: ${{ inputs.docker-registry }}
           docker-login: ${{ inputs.docker-login }}
-          docker-username: ${{ inputs.docker-username != '' && inputs.docker-username || steps.gcp-auth.outputs.access_token != '' && 'oauth2accesstoken' || github.actor }}
-          docker-password: ${{ secrets.docker-password != '' && secrets.docker-password || steps.gcp-auth.outputs.access_token != '' && steps.gcp-auth.outputs.access_token || github.token }}
+          docker-username: >-
+            ${{ inputs.docker-username != '' && inputs.docker-username ||
+                steps.gcp-auth.outputs.access_token != '' &&
+                'oauth2accesstoken' || github.actor }}
+          docker-password: >-
+            ${{ secrets.docker-password != '' && secrets.docker-password ||
+                steps.gcp-auth.outputs.access_token != '' &&
+                steps.gcp-auth.outputs.access_token || github.token }}
           docker-context: ${{ inputs.docker-context }}
           docker-file: ${{ inputs.docker-file }}
           docker-platforms: ${{ inputs.docker-platforms }}
@@ -285,9 +305,13 @@ jobs:
           fledge-server: ${{ secrets.fledge-server }}
           fledge-token: ${{ secrets.fledge-token }}
           fledge-audience: ${{ inputs.fledge-audience }}
-          fledge-ipa: ${{ inputs.fledge-ipa != '' && format('{0}/quill-staged/{1}', runner.temp, inputs.fledge-ipa) || '' }}
+          fledge-ipa: >-
+            ${{ inputs.fledge-ipa != '' &&
+                format('{0}/quill-staged/{1}', runner.temp,
+                       inputs.fledge-ipa) || '' }}
           fledge-notes: ${{ inputs.fledge-notes }}
-          fledge-fail-on-development-signing: ${{ inputs.fledge-fail-on-development-signing }}
+          fledge-fail-on-development-signing: >-
+            ${{ inputs.fledge-fail-on-development-signing }}
           fledge-secure: ${{ inputs.fledge-secure }}
           tap-app-id: ${{ secrets.tap-app-id }}
           tap-private-key: ${{ secrets.tap-private-key }}

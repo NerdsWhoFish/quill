@@ -179,8 +179,31 @@ func TestStagedReleaseChecksTheRequestedSource(t *testing.T) {
 	}
 }
 
-func TestStagedWorkflowRegistryAuthenticationFallbacks(t *testing.T) {
+func TestStagedWorkflowCanSelectRunner(t *testing.T) {
 	yaml := stagedWorkflow(t)
+
+	_, inputs, found := strings.Cut(yaml, "\n    inputs:\n")
+	if !found {
+		t.Fatal("staged workflow is missing callable inputs")
+	}
+	inputs, _, _ = strings.Cut(inputs, "\n    secrets:\n")
+	_, runner, found := strings.Cut(inputs, "      runner:\n")
+	if !found {
+		t.Fatal("staged workflow is missing the runner input")
+	}
+	runner, _, _ = strings.Cut(runner, "\n      artifact-name:")
+	if !strings.Contains(runner, "\n        type: string\n        default: ubuntu-latest") {
+		t.Error("runner input must default to ubuntu-latest")
+	}
+
+	_, job, found := strings.Cut(yaml, "\njobs:\n  release:\n")
+	if !found || !strings.Contains(job, "\n    runs-on: ${{ inputs.runner }}\n") {
+		t.Error("staged publisher job must select the requested runner")
+	}
+}
+
+func TestStagedWorkflowRegistryAuthenticationFallbacks(t *testing.T) {
+	yaml := strings.Join(strings.Fields(stagedWorkflow(t)), " ")
 
 	for _, want := range []string{
 		"gcp-workload-identity-provider:",
@@ -201,7 +224,7 @@ func TestStagedWorkflowRegistryAuthenticationFallbacks(t *testing.T) {
 }
 
 func TestStagedWorkflowRequiresCompleteGCPIdentity(t *testing.T) {
-	yaml := stagedWorkflow(t)
+	yaml := strings.Join(strings.Fields(stagedWorkflow(t)), " ")
 
 	for _, want := range []string{
 		"inputs.gcp-workload-identity-provider == '' && inputs.gcp-service-account != ''",

@@ -56,6 +56,13 @@ The caller owns permissions.
 Grant `contents: write` for tags and GitHub releases, `packages: write` when Docker pushes to GHCR, and `id-token: write` when Fledge or cosign uses workload identity.
 Add the attestation permissions when the corresponding Quill inputs are enabled.
 
+## Publisher runner
+
+The reusable workflow accepts a `runner` label and defaults to `ubuntu-latest`.
+For a private Linux runner, set `runner` under the called job's `with` block.
+The runner needs the tools for the selected publishers. Image builds require
+Docker and Buildx.
+
 ## GCP Artifact Registry
 
 The reusable workflow can mint a short-lived Artifact Registry credential through GitHub OIDC.
