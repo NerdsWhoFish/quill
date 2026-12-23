@@ -202,6 +202,38 @@ func TestStagedWorkflowCanSelectRunner(t *testing.T) {
 	}
 }
 
+func TestStagedWorkflowInstallsRequestedGoBeforePublishing(t *testing.T) {
+	yaml := stagedWorkflow(t)
+	_, input, found := strings.Cut(yaml, "\n      go-version:\n")
+	if !found {
+		t.Fatal("staged workflow is missing the go-version input")
+	}
+	input, _, _ = strings.Cut(input, "\n      goreleaser-version:")
+	if !strings.Contains(input, "\n        type: string\n        default: \"\"") {
+		t.Error("go-version must be optional and default to the runner toolchain")
+	}
+
+	beforePublisher, _, found := strings.Cut(yaml, "\n      - id: quill\n")
+	if !found {
+		t.Fatal("missing staged Quill action")
+	}
+	_, setup, found := strings.Cut(beforePublisher, "\n      - name: Set up Go\n")
+	if !found {
+		t.Fatal("Go setup must run before the staged Quill action")
+	}
+	setup, _, _ = strings.Cut(setup, "\n      - ")
+	for _, want := range []string{
+		"if: inputs.go-version != ''",
+		"uses: actions/setup-go@",
+		"go-version: ${{ inputs.go-version }}",
+		"cache: false",
+	} {
+		if !strings.Contains(setup, want) {
+			t.Errorf("Go setup is missing %q", want)
+		}
+	}
+}
+
 func TestStagedWorkflowRegistryAuthenticationFallbacks(t *testing.T) {
 	yaml := strings.Join(strings.Fields(stagedWorkflow(t)), " ")
 
